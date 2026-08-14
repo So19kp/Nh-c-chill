@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🎵 Visualizer + Lời bài hát</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b0e14;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            padding: 16px;
+        }
+
+        .player-card {
+            background: #141a24;
+            border-radius: 32px;
+            padding: 24px 24px 30px;
+            max-width: 820px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .song-title {
+            color: #e8edf5;
+            font-size: 1.5rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 4px;
+            letter-spacing: 0.3px;
+            text-shadow: 0 2px 8px rgba(0, 20, 40, 0.6);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .song-artist {
+            color: #8b95a9;
+            text-align: center;
+            font-size: 0.95rem;
+            margin-bottom: 12px;
+            font-weight: 400;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 200px;
+            border-radius: 16px;
+            background: #0f151e;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);
+            margin-bottom: 14px;
+            cursor: pointer;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .controls button {
+            background: #1f2a38;
+            border: none;
+            color: #d0d9e8;
+            font-size: 1.8rem;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .controls button:hover {
+            background: #2f3d50;
+            color: #fff;
+            transform: scale(1.04);
+        }
+
+        .controls button:active {
+            transform: scale(0.94);
+        }
+
+        .controls button.play-btn {
+            background: #2d8cff;
+            color: #fff;
+            width: 68px;
+            height: 68px;
+            font-size: 2.2rem;
+            box-shadow: 0 8px 20px rgba(45, 140, 255, 0.3);
+        }
+
+        .controls button.play-btn:hover {
+            background: #3f9aff;
+            box-shadow: 0 8px 28px rgba(45, 140, 255, 0.5);
+        }
+
+        .time-display {
+            display: flex;
+            justify-content: space-between;
+            color: #7b879f;
+            font-size: 0.8rem;
+            padding: 0 4px;
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        progress {
+            width: 100%;
+            height: 4px;
+            border-radius: 10px;
+            background: #1f2a38;
+            appearance: none;
+            border: none;
+            margin: 2px 0 6px;
+        }
+
+        progress::-webkit-progress-bar {
+            background: #1f2a38;
+            border-radius: 10px;
+        }
+
+        progress::-webkit-progress-value {
+            background: linear-gradient(90deg, #2d8cff, #a06eff);
+            border-radius: 10px;
+            transition: width 0.15s ease;
+        }
+
+        /* Lyric area */
+        .lyrics-container {
+            background: #0f151e;
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin: 16px 0 12px;
+            max-height: 160px;
+            overflow-y: auto;
+            border: 1px solid #1f2a38;
+            position: relative;
+            scroll-behavior: smooth;
+        }
+
+        .lyrics-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        .lyrics-container::-webkit-scrollbar-track {
+            background: #1a2330;
+            border-radius: 10px;
+        }
+        .lyrics-container::-webkit-scrollbar-thumb {
+            background: #2d8cff;
+            border-radius: 10px;
+        }
+
+        .lyric-line {
+            color: #7b879f;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            padding: 2px 8px;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            text-align: center;
+            font-weight: 400;
+            letter-spacing: 0.2px;
+        }
+
+        .lyric-line.active {
+            color: #fff;
+            background: rgba(45, 140, 255, 0.2);
+            font-weight: 500;
+            font-size: 1.05rem;
+            box-shadow: 0 0 20px rgba(45, 140, 255, 0.1);
+        }
+
+        .lyric-line:not(.active) {
+            opacity: 0.7;
+        }
+
+        .lyric-empty {
+            color: #4f5b6e;
+            text-align: center;
+            font-style: italic;
+            padding: 10px 0;
+            font-size: 0.9rem;
+        }
+
+        .file-upload {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .file-upload label,
+        .file-upload .lyric-btn {
+            background: #1f2a38;
+            color: #b0bed6;
+            padding: 10px 22px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid #2c3a4a;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-upload label:hover,
+        .file-upload .lyric-btn:hover {
+            background: #2c3d50;
+            color: #e8edf5;
+            border-color: #4a6a8a;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+
+        .file-upload input[type="file"] {
+            display: none;
+        }
+
+        .footer-note {
+            color: #4f5b6e;
+            text-align: center;
+            font-size: 0.7rem;
+            margin-top: 16px;
+            letter-spacing: 0.2px;
+        }
+
+        /* Overlay cho lyrics */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(6px);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .overlay.active {
+            display: flex;
+        }
+
+        .overlay-content {
+            background: #1a2330;
+            border-radius: 28px;
+            padding: 28px 32px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #2c3a4a;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .overlay-content h3 {
+            color: #e8edf5;
+            margin-bottom: 12px;
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .overlay-content h3 button {
+            background: none;
+            border: none;
+            color: #8b95a9;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .overlay-content h3 button:hover {
+            color: #fff;
+            transform: scale(1.2);
+        }
+
+        .overlay-content textarea {
+            background: #0f151e;
+            border: 1px solid #2c3a4a;
+            border-radius: 16px;
+            padding: 14px;
+            color: #d0d9e8;
+            font-size: 0.9rem;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+            min-height: 200px;
+            flex: 1;
+            outline: none;
+            transition: 0.2s;
+        }
+
+        .overlay-content textarea:focus {
+            border-color: #2d8cff;
+            box-shadow: 0 0 0 3px rgba(45, 140, 255, 0.2);
+        }
+
+        .overlay-content .overlay-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .overlay-content .overlay-actions button {
+            background: #1f2a38;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 40px;
+            color: #d0d9e8;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid #2c3a4a;
+        }
+
+        .overlay-content .overlay-actions button.primary {
+            background: #2d8cff;
+            color: #fff;
+            border-color: #2d8cff;
+        }
+
+        .overlay-content .overlay-actions button:hover {
+            background: #2c3d50;
+            color: #fff;
+        }
+
+        .overlay-content .overlay-actions button.primary:hover {
+            background: #3f9aff;
+        }
+
+        .overlay-content .helper {
+            color: #7b879f;
+            font-size: 0.8rem;
+            margin-top: 8px;
+            border-top: 1px solid #1f2a38;
+            padding-top: 10px;
+            text-align: center;
+        }
+
+        @media (max-width: 500px) {
+            .player-card {
+                padding: 16px 12px 20px;
+            }
+            canvas {
+                height: 140px;
+            }
+            .controls button {
+                width: 48px;
+                height: 48px;
+                font-size: 1.4rem;
+            }
+            .controls button.play-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 1.8rem;
+            }
+            .song-title {
+                font-size: 1.2rem;
+            }
+            .lyrics-container {
+                max-height: 120px;
+            }
+            .overlay-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="player-card">
+        <div class="song-title" id="songTitle">🎧 Chưa có bài hát</div>
+        <div class="song-artist" id="songArtist">Tải file nhạc + lời để trải nghiệm</div>
+
+        <canvas id="visualizerCanvas"></canvas>
+
+        <div class="controls">
+            <button id="prevBtn" title="Bài trước">⏮</button>
+            <button id="playBtn" class="play-btn">▶</button>
+            <button id="nextBtn" title="Bài tiếp theo">⏭</button>
+        </div>
+
+        <progress id="progressBar" value="0" max="1"></progress>
+        <div class="time-display">
+            <span id="currentTime">0:00</span>
+            <span id="totalTime">0:00</span>
+        </div>
+
+        <!-- Khu vực hiển thị lời bài hát -->
+        <div class="lyrics-container" id="lyricsContainer">
+            <div class="lyric-empty">📝 Chưa có lời bài hát. Hãy tải file .lrc hoặc nhập lời.</div>
+        </div>
+
+        <div class="file-upload">
+            <label for="audioFile">📂 Chọn file nhạc</label>
+            <input type="file" id="audioFile" accept="audio/*" />
+            <button class="lyric-btn" id="lyricBtn">📜 Lời bài hát</button>
+            <label for="lrcFile" style="display:none;">📄 Tải .lrc</label>
+            <input type="file" id="lrcFile" accept=".lrc,.txt" />
+        </div>
+
+        <div class="footer-note">⚡ Sóng nhạc + Lời đồng bộ theo thời gian</div>
+    </div>
+
+    <!-- Overlay nhập lời bài hát -->
+    <div class="overlay" id="lyricOverlay">
+        <div class="overlay-content">
+            <h3>
+                <span>✏️ Nhập lời bài hát (có timestamp)</span>
+                <button id="closeOverlayBtn">&times;</button>
+            </h3>
+            <textarea id="lyricTextarea" placeholder="[00:12.34] Dòng đầu tiên&#10;[00:15.67] Dòng thứ hai&#10;..."></textarea>
+            <div class="helper">Định dạng: [mm:ss.xx] Nội dung (ví dụ: [00:12.34] Hello world)</div>
+            <div class="overlay-actions">
+                <button id="cancelLyricBtn">Huỷ</button>
+                <button id="saveLyricBtn" class="primary">Lưu &amp; áp dụng</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // DOM
+            const canvas = document.getElementById('visualizerCanvas');
+            const ctx = canvas.getContext('2d');
+            const playBtn = document.getElementById('playBtn');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const progressBar = document.getElementById('progressBar');
+            const currentTimeSpan = document.getElementById('currentTime');
+            const totalTimeSpan = document.getElementById('totalTime');
+            const songTitle = document.getElementById('songTitle');
+            const songArtist = document.getElementById('songArtist');
+            const fileInput = document.getElementById('audioFile');
+            const lrcFileInput = document.getElementById('lrcFile');
+            const lyricBtn = document.getElementById('lyricBtn');
+            const lyricOverlay = document.getElementById('lyricOverlay');
+            const lyricTextarea = document.getElementById('lyricTextarea');
+            const closeOverlayBtn = document.getElementById('closeOverlayBtn');
+            const cancelLyricBtn = document.getElementById('cancelLyricBtn');
+            const saveLyricBtn = document.getElementById('saveLyricBtn');
+            const lyricsContainer = document.getElementById('lyricsContainer');
+
+            // Audio & Analyser
+            let audioCtx = null;
+            let analyser = null;
+            let dataArray = null;
+            let source = null;
+            let audioElement = null;
+
+            // Trạng thái
+            let isPlaying = false;
+            let animationId = null;
+            let lyricLines = []; // [{time, text}]
+            let currentLyricIndex = -1;
+
+            // Canvas resize
+            function resizeCanvas() {
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = rect.width * window.devicePixelRatio;
+                canvas.height = rect.height * window.devicePixelRatio;
+            }
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // Format time
+            function formatTime(seconds) {
+                if (!seconds || isNaN(seconds)) return '0:00';
+                const m = Math.floor(seconds / 60);
+                const s = Math.floor(seconds % 60);
+                return `${m}:${s.toString().padStart(2, '0')}`;
+            }
+
+            // Cập nhật progress
+            function updateProgress() {
+                if (audioElement && audioElement.duration) {
+                    const percent = audioElement.currentTime / audioElement.duration;
+                    progressBar.value = percent;
+                    currentTimeSpan.textContent = formatTime(audioElement.currentTime);
+                    totalTimeSpan.textContent = formatTime(audioElement.duration);
+                    // Cập nhật lyrics
+                    updateLyrics(audioElement.currentTime);
+                }
+            }
+
+            // Parse LRC
+            function parseLRC(text) {
+                const lines = text.split(/\r?\n/);
+                const result = [];
+                const timeRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/;
+                for (let line of lines) {
+                    line = line.trim();
+                    if (!line) continue;
+                    const match = line.match(timeRegex);
+                    if (match) {
+                        const min = parseInt(match[1], 10);
+                        const sec = parseInt(match[2], 10);
+                        const ms = parseInt(match[3].padEnd(3, '0'), 10);
+                        const time = min * 60 + sec + ms / 1000;
+                        const textPart = line.replace(/\[.*?\]/g, '').trim();
+                        if (textPart) {
+                            result.push({ time, text: textPart });
+                        }
+                    }
+                }
+                result.sort((a, b) => a.time - b.time);
+                return result;
+            }
+
+            // Hiển thị lyrics trong container
+            function renderLyrics(lines) {
+                lyricsContainer.innerHTML = '';
+                if (!lines || lines.length === 0) {
+                    lyricsContainer.innerHTML = '<div class="lyric-empty">📝 Chưa có lời bài hát. Hãy tải file .lrc hoặc nhập lời.</div>';
+                    return;
+                }
+                lines.forEach((line, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'lyric-line';
+                    div.dataset.index = index;
+                    div.textContent = line.text;
+                    lyricsContainer.appendChild(div);
+                });
+            }
+
+            // Cập nhật dòng hiện tại
+            function updateLyrics(currentTime) {
+                if (!lyricLines || lyricLines.length === 0) return;
+                let newIndex = -1;
+                for (let i = 0; i < lyricLines.length; i++) {
+                    if (currentTime >= lyricLines[i].time) {
+                        newIndex = i;
+                    } else {
+                        break;
+                    }
+                }
+                // Nếu đang ở cuối và thời gian vượt quá dòng cuối, giữ nguyên dòng cuối
+                if (newIndex === -1 && lyricLines.length > 0 && currentTime >= lyricLines[0].time) {
+                    newIndex = 0;
+                }
+                if (newIndex !== currentLyricIndex) {
+                    currentLyricIndex = newIndex;
+                    const items = lyricsContainer.querySelectorAll('.lyric-line');
+                    items.forEach((el, idx) => {
+                        el.classList.toggle('active', idx === currentLyricIndex);
+                    });
+                    // Cuộn đến dòng active
+                    if (currentLyricIndex >= 0) {
+                        const activeEl = items[currentLyricIndex];
+                        if (activeEl) {
+                            activeEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        }
+                    }
+                }
+            }
+
+            // Tải lyrics từ file .lrc
+            function loadLRCFile(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const content = e.target.result;
+                    const parsed = parseLRC(content);
+                    if (parsed.length === 0) {
+                        alert('Không tìm thấy dòng nào có định dạng [mm:ss.xx]!');
+                        return;
+                    }
+                    lyricLines = parsed;
+                    renderLyrics(lyricLines);
+                    // Đặt lại chỉ số
+                    currentLyricIndex = -1;
+                    if (audioElement) updateLyrics(audioElement.currentTime);
+                };
+                reader.readAsText(file);
+            }
+
+            // Set lyrics từ text (overlay)
+            function setLyricsFromText(text) {
+                const parsed = parseLRC(text);
+                if (parsed.length === 0) {
+                    alert('Không tìm thấy dòng nào có định dạng [mm:ss.xx]! Vui lòng kiểm tra lại.');
+                    return false;
+                }
+                lyricLines = parsed;
+                renderLyrics(lyricLines);
+                currentLyricIndex = -1;
+                if (audioElement) updateLyrics(audioElement.currentTime);
+                return true;
+            }
+
+            // Setup AudioContext
+            function setupAudioContext() {
+                if (!audioCtx) {
+                    audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 512;
+                    analyser.smoothingTimeConstant = 0.8;
+                    dataArray = new Uint8Array(analyser.frequencyBinCount);
+                }
+                return audioCtx;
+            }
+
+            function connectAudioToAnalyser(audioEl) {
+                try {
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    if (source) {
+                        try { source.disconnect(); } catch (e) {}
+                        source = null;
+                    }
+                    source = audioCtx.createMediaElementSource(audioEl);
+                    source.connect(analyser);
+                    analyser.connect(audioCtx.destination);
+                } catch (error) {
+                    console.warn('Lỗi kết nối audio:', error);
+                }
+            }
+
+            // Visualizer
+            function startVisualizer() {
+                if (animationId) cancelAnimationFrame(animationId);
+                draw();
+            }
+
+            function draw() {
+                if (!analyser || !dataArray) {
+                    animationId = requestAnimationFrame(draw);
+                    return;
+                }
+
+                const width = canvas.width;
+                const height = canvas.height;
+                const dpr = window.devicePixelRatio || 1;
+
+                analyser.getByteFrequencyData(dataArray);
+
+                ctx.clearRect(0, 0, width, height);
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+                bgGrad.addColorStop(0, '#0b1119');
+                bgGrad.addColorStop(1, '#141e2b');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                const barCount = Math.min(dataArray.length, 120);
+                const barWidth = (width / barCount) * 0.85;
+                const gap = (width / barCount) * 0.15;
+                const centerY = height / 2;
+                const maxVal = 255;
+
+                for (let i = 0; i < barCount; i++) {
+                    const val = dataArray[i] || 0;
+                    const percent = val / maxVal;
+                    const barHeight = percent * height * 0.85;
+                    const x = i * (barWidth + gap) + gap / 2;
+                    const hue = 220 - percent * 120;
+                    const lightness = 45 + percent * 35;
+                    const color = `hsl(${hue}, 90%, ${lightness}%)`;
+                    const yTop = centerY - barHeight / 2;
+                    const yBottom = centerY + barHeight / 2;
+
+                    ctx.shadowColor = `hsla(${hue}, 90%, 60%, 0.3)`;
+                    ctx.shadowBlur = 16 * dpr;
+                    ctx.fillStyle = color;
+                    ctx.fillRect(x, yTop, barWidth, barHeight);
+
+                    ctx.shadowBlur = 0;
+                    const grad = ctx.createLinearGradient(x, yTop, x + barWidth, yBottom);
+                    grad.addColorStop(0, `rgba(255,255,255,0.08)`);
+                    grad.addColorStop(0.5, `rgba(255,255,255,0.0)`);
+                    grad.addColorStop(1, `rgba(255,255,255,0.05)`);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x, yTop, barWidth, barHeight);
+
+                    ctx.strokeStyle = `hsla(${hue}, 80%, 70%, 0.12)`;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, yTop, barWidth, barHeight);
+                }
+
+                // Đường sóng bao
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < barCount; i++) {
+                    const val = dataArray[i] || 0;
+                    const percent = val / maxVal;
+                    const barHeight = percent * height * 0.85;
+                    const x = i * (barWidth + gap) + gap / 2 + barWidth / 2;
+                    const y = centerY - barHeight / 2;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                animationId = requestAnimationFrame(draw);
+            }
+
+            function stopVisualizer() {
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                // Vẽ static
+                drawStatic();
+            }
+
+            function drawStatic() {
+                const width = canvas.width;
+                const height = canvas.height;
+                ctx.clearRect(0, 0, width, height);
+                const grad = ctx.createLinearGradient(0, 0, 0, height);
+                grad.addColorStop(0, '#0b1119');
+                grad.addColorStop(1, '#141e2b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, width, height);
+                ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 20; i++) {
+                    const x = (i / 20) * width;
+                    const y = height * 0.5 + Math.sin(i * 0.8) * height * 0.1;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + width / 20, height * 0.5 + Math.sin((i + 0.5) * 0.8) * height * 0.1);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = 'rgba(255,255,255,0.02)';
+                ctx.font = `${14 * window.devicePixelRatio}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🎵 Chọn nhạc để sóng chạy', width / 2, height / 2);
+            }
+
+            // Play/Pause
+            function togglePlay() {
+                if (!audioElement) {
+                    fileInput.click();
+                    return;
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (audioElement.paused) {
+                    audioElement.play().catch(e => console.warn('Không thể phát:', e));
+                } else {
+                    audioElement.pause();
+                }
+            }
+
+            function updatePlayButton() {
+                if (!audioElement) {
+                    playBtn.textContent = '▶';
+                    return;
+                }
+                if (!audioElement.paused) {
+                    playBtn.textContent = '⏸';
+                    isPlaying = true;
+                    if (analyser) startVisualizer();
+                } else {
+                    playBtn.textContent = '▶';
+                    isPlaying = false;
+                    stopVisualizer();
+                }
+            }
+
+            // Tải file nhạc
+            function loadAudioFile(file) {
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                if (audioElement) {
+                    audioElement.pause();
+                    audioElement.src = '';
+                    URL.revokeObjectURL(audioElement.src);
+                }
+                const audio = new Audio(url);
+                audio.preload = 'metadata';
+                audioElement = audio;
+
+                const name = file.name.replace(/\.[^.]+$/, '');
+                songTitle.textContent = name || '🎵 Bài hát';
+                songArtist.textContent = '🎶 File nhạc';
+
+                audio.addEventListener('loadedmetadata', function() {
+                    totalTimeSpan.textContent = formatTime(audio.duration);
+                    progressBar.value = 0;
+                    // Nếu có lyrics, cập nhật
+                    if (lyricLines.length > 0) {
+                        currentLyricIndex = -1;
+                        updateLyrics(0);
+                    }
+                });
+
+                audio.addEventListener('timeupdate', function() {
+                    updateProgress();
+                });
+
+                audio.addEventListener('play', function() {
+                    updatePlayButton();
+                });
+
+                audio.addEventListener('pause', function() {
+                    updatePlayButton();
+                });
+
+                audio.addEventListener('ended', function() {
+                    updatePlayButton();
+                    progressBar.value = 0;
+                    currentTimeSpan.textContent = '0:00';
+                    stopVisualizer();
+                    // Reset lyrics highlight
+                    currentLyricIndex = -1;
+                    const items = lyricsContainer.querySelectorAll('.lyric-line');
+                    items.forEach(el => el.classList.remove('active'));
+                });
+
+                const ctx = setupAudioContext();
+                connectAudioToAnalyser(audio);
+
+                audio.play().catch(e => {
+                    console.warn('Tự động phát bị chặn, bấm play để tiếp tục');
+                    updatePlayButton();
+                });
+                updatePlayButton();
+                audio._file = file;
+            }
+
+            // ---- Sự kiện ----
+            fileInput.addEventListener('change', function(e) {
+                if (this.files && this.files.length > 0) {
+                    loadAudioFile(this.files[0]);
+                }
+                this.value = '';
+            });
+
+            // Tải file lrc
+            lrcFileInput.addEventListener('change', function(e) {
+                if (this.files && this.files.length > 0) {
+                    loadLRCFile(this.files[0]);
+                }
+                this.value = '';
+            });
+
+            // Nút mở overlay lyrics
+            lyricBtn.addEventListener('click', function() {
+                // Hiển thị nội dung hiện tại trong textarea
+                if (lyricLines.length > 0) {
+                    let text = lyricLines.map(line => {
+                        const min = Math.floor(line.time / 60);
+                        const sec = Math.floor(line.time % 60);
+                        const ms = Math.round((line.time % 1) * 100);
+                        return `[${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${String(ms).padStart(2,'0')}] ${line.text}`;
+                    }).join('\n');
+                    lyricTextarea.value = text;
+                } else {
+                    lyricTextarea.value = '';
+                }
+                lyricOverlay.classList.add('active');
+            });
+
+            function closeOverlay() {
+                lyricOverlay.classList.remove('active');
+            }
+
+            closeOverlayBtn.addEventListener('click', closeOverlay);
+            cancelLyricBtn.addEventListener('click', closeOverlay);
+
+            saveLyricBtn.addEventListener('click', function() {
+                const text = lyricTextarea.value;
+                if (text.trim() === '') {
+                    alert('Vui lòng nhập lời bài hát có timestamp.');
+                    return;
+                }
+                const success = setLyricsFromText(text);
+                if (success) closeOverlay();
+            });
+
+            // Click outside overlay to close (optional)
+            lyricOverlay.addEventListener('click', function(e) {
+                if (e.target === lyricOverlay) closeOverlay();
+            });
+
+            // Play button
+            playBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                togglePlay();
+            });
+
+            // Space key
+            document.addEventListener('keydown', function(e) {
+                if (e.target.tagName === 'INPUT' && e.target.type === 'file') return;
+                if (e.target.tagName === 'TEXTAREA') return;
+                if (e.key === ' ' || e.key === 'Space') {
+                    e.preventDefault();
+                    togglePlay();
+                }
+            });
+
+            // Canvas click
+            canvas.addEventListener('click', function() {
+                togglePlay();
+            });
+
+            // Prev/Next (demo)
+            prevBtn.addEventListener('click', function() {
+                alert('⏮ Chức năng bài trước: hãy tải file nhạc mới.');
+            });
+            nextBtn.addEventListener('click', function() {
+                alert('⏭ Chức năng bài tiếp theo: hãy tải file nhạc mới.');
+            });
+
+            // Drag and drop
+            document.addEventListener('dragover', function(e) { e.preventDefault(); });
+            document.addEventListener('drop', function(e) {
+                e.preventDefault();
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    const file = files[0];
+                    if (file.type.startsWith('audio/')) {
+                        loadAudioFile(file);
+                    } else if (file.name.endsWith('.lrc') || file.name.endsWith('.txt')) {
+                        loadLRCFile(file);
+                    } else {
+                        alert('Vui lòng thả file nhạc hoặc file .lrc');
+                    }
+                }
+            });
+
+            // Khởi tạo
+            drawStatic();
+            console.log('🎵 Visualizer + Lyrics sẵn sàng.');
+        })();
+    </script>
+
+</body>
+</html>
